@@ -1,19 +1,16 @@
 //! vet-skill-guard: Pat's PreToolUse guard for Claude Code and Antigravity, in Rust.
 //!
-//! The Claude rules come from `~/.claude/hooks/vet-skill-guard.ps1`. The Rust guard also
-//! blocks installing a third-party skill, plugin, MCP server or marketplace until it has been
-//! security-reviewed with the /vet-skill skill (Pat's global policy in ~/.claude/CLAUDE.md).
+//! The Claude rules come from `~/.claude/hooks/vet-skill-guard.ps1`. Matching install
+//! commands are denied unless the command text carries the honor-system review marker.
 //!
 //! Contract:
 //! - reads the PreToolUse event JSON from stdin (Bash and PowerShell tool calls);
 //! - a command in an INSTALL shape that does not carry a `vet-ok:` token gets a PreToolUse
 //!   "deny" decision that routes the agent to /vet-skill;
 //! - other calls pass with no output for Claude Code, or an "allow" decision for Antigravity;
-//! - it FAILS OPEN on any error (bad JSON, no command, even a panic), so it can never brick a
-//!   normal shell command. The exit code is always 0.
+//! - bad JSON, missing commands, and caught panics fail open with exit code 0.
 //!
-//! Why Rust: the PowerShell guard started powershell.exe before every Bash and PowerShell call,
-//! about 320 ms each time. This makes the same decision in a few milliseconds.
+//! The compiled binary avoids starting PowerShell for each covered tool call.
 
 #![forbid(unsafe_code)]
 
@@ -24,7 +21,7 @@ use serde_json::{json, Value};
 
 /// The install shapes. Only installs are gated: discovery (`skills find`, `skills search`) and
 /// listing land no code on disk and pass through. The first PowerShell patterns missed the CLI's
-/// real marketplace command, MCP servers, version-pinned `skills@latest add`, `plugin i` and
+/// real marketplace command, MCP servers, tagged or pinned `skills` commands, `plugin i` and
 /// `plugins install`; those were added on 2026-10-12, in both guards.
 const INSTALL_SHAPES: [&str; 7] = [
     r"skills(@\S*)?\s+add",                   // npx/bunx/pnpm dlx skills add ..., also skills@latest add
@@ -38,7 +35,7 @@ const INSTALL_SHAPES: [&str; 7] = [
 /// A clone is an install when it lands in a skills or plugins folder.
 const CLONE: &str = r"git\s+clone";
 const CLONE_INTO: &str = r"\.(claude|gemini|codex|agents|hermes)[\\/](skills|plugins)";
-/// Review already happened this turn: the /vet-skill skill appends "# vet-ok:<name>".
+/// Conventional review marker. The guard checks for a substring and cannot verify a review.
 const VETTED: &str = "vet-ok:";
 
 const REASON: &str = "BLOCKED by the vet-skill guard.
@@ -248,7 +245,7 @@ mod tests {
             "git clone https://github.com/x/y ~/dev/y",
             "skillsadd",
             "claude pluginsinstall",
-            // A review on record lets the exact install through.
+            // The conventional marker allows the command through.
             "npx skills add foo # vet-ok:foo",
             "claude plugin install foo # VET-OK:foo",
         ] {

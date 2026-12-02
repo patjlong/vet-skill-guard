@@ -1,5 +1,5 @@
 // Differential test: the PowerShell vet-skill guard and its Rust port get the same stdin bytes;
-// their exit codes and decisions must agree.
+// report agreement on exit codes, decisions, and parsed reason text.
 // Usage: node parity/guard-diff.js <path-to-rust-exe> [path-to-ps1]
 // Or set VET_SKILL_GUARD_PS1 to override the default (~/.claude/hooks/vet-skill-guard.ps1).
 const fs = require('fs');

@@ -3,21 +3,21 @@
 ![Rust](https://img.shields.io/badge/Rust-2021-orange)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue)
 
-A fast PreToolUse hook binary in Rust for Claude Code and Antigravity that blocks unreviewed third-party skill, plugin, extension, MCP server, and marketplace installs until a `/vet-skill` security review is recorded.
+A Rust PreToolUse hook for Claude Code and Antigravity that flags common third-party install commands and prompts for a `/vet-skill` review.
 
-> **Disclosure:** AI coding assistants (Claude Code and Codex) helped write the implementation and tests; Patrick Long directed the design, policy rules, and verification controls.
+> I directed the design and review policy with help from AI coding assistants. Gemini prepared this portfolio version, and Codex independently reviewed it.
 
 ## What it does
 
-- **Intercepts shell tool calls on stdin:** Reads PreToolUse JSON payloads for both Claude Code (`tool_input.command`) and Antigravity (`toolCall.args.CommandLine`) case-insensitively.
-- **Detects install shapes with regex:** Catches `skills add` (including version pins like `skills@latest add`), `claude plugin install`/`add`/`i`, `claude plugin marketplace add`, `claude mcp add`/`add-json`/`add-from-claude-desktop`, `agy plugin install`, `gemini extension install`, and `git clone` into agent skill/plugin directories.
-- **Enforces a `/vet-skill` review gate:** Denies unvetted install commands and instructs the agent to run `/vet-skill`, present the PASS/WARN/FAIL report, and re-run with `# vet-ok:<name>` appended.
-- **Emits native hook schemas:** Outputs Claude Code `hookSpecificOutput` JSON (or empty stdout on allow) by default, and Antigravity `{"decision":"deny"|"allow",...}` JSON when `toolCall` is present or `--format antigravity` is passed.
-- **Fails open on bad input:** Empty stdin, malformed JSON, missing command fields, and unexpected panics always exit `0` without blocking normal shell commands.
+- **Reads shell tool calls on stdin.** It accepts PreToolUse JSON from Claude Code (`tool_input.command`) and Antigravity (`toolCall.args.CommandLine`).
+- **Matches common install commands.** Examples include `skills add`, `claude plugin install`, `claude mcp add`, `agy plugin install`, `gemini extensions install`, and clones that mention agent skills or plugins paths.
+- **Prompts for `/vet-skill` review.** It denies matching install commands that lack the marker and asks the agent to present a PASS/WARN/FAIL report.
+- **Returns a hook decision.** Claude Code gets `hookSpecificOutput` on deny and empty stdout on allow. Antigravity gets a `decision` of `"allow"` or `"deny"` when `toolCall` is present or `--format antigravity` is passed.
+- **Fails open on bad input.** Empty stdin, malformed JSON, missing command fields, and caught panics produce no denial and exit with code `0`.
 
 ## Why I built it
 
-AI coding agents can install third-party skills and MCP servers that run locally with my filesystem and credential privileges, so I wanted a standing PreToolUse gate that forces a `/vet-skill` review before anything lands on disk. My original guard was a PowerShell script (`vet-skill-guard.ps1`), which added noticeable startup latency before every Bash and PowerShell tool call. I ported it to a single compiled Rust binary to cut that per-call overhead while keeping identical block behavior.
+I wanted a reminder to review third-party extensions before installing them because local extensions can run with my filesystem and credential access. My original guard started PowerShell for each covered shell tool call. I ported it to Rust to remove that interpreter startup and used differential tests to check which decisions carried over.
 
 ## Architecture
 
@@ -42,11 +42,11 @@ flowchart LR
 
 ### Install-shape detection
 
-The guard checks lowercase command strings against seven regex patterns in `INSTALL_SHAPES` plus a compound `git clone` check targeting `.claude`, `.gemini`, `.codex`, `.agents`, or `.hermes` `skills`/`plugins` subdirectories. Read-only and management commands (`skills find`, `skills search`, `claude plugin init`, `claude plugins list`, `claude mcp list`, `claude mcp get`, `claude mcp remove`, `claude plugin marketplace update`) pass through without friction.
+The guard checks command text case-insensitively against seven regex patterns in `INSTALL_SHAPES`. A separate check looks for both `git clone` and an agent skills or plugins path in the same command text. Standalone commands such as `skills find`, `claude plugin init`, `claude mcp list`, and `claude plugin marketplace update` pass through.
 
 | Pattern | Catches |
 | --- | --- |
-| `skills(@\S*)?\s+add` | `npx`/`bunx`/`pnpm dlx` `skills add`, including version-pinned `skills@latest add` |
+| `skills(@\S*)?\s+add` | `npx`/`bunx`/`pnpm dlx` `skills add`, including tags like `@latest` and pinned versions |
 | `claude\s+plugins?\s+(install\|add\|i\b)` | Plugin installs, `plugins` plural, and the `i` alias (passes `plugin init`) |
 | `claude\s+marketplace\s+add` | Legacy marketplace add form |
 | `claude\s+plugins?\s+marketplace\s+add` | Current Claude CLI marketplace add command |
@@ -57,22 +57,21 @@ The guard checks lowercase command strings against seven regex patterns in `INST
 
 ### Fail-open vs. fail-closed tradeoffs
 
-`vet-skill-guard` intentionally **fails open** (`std::panic::catch_unwind`, `serde_json::from_str(...).unwrap_or(Value::Null)`, and exit code `0` on errors):
+`vet-skill-guard` intentionally **fails open** on malformed JSON, missing command fields, and caught panics.
 
-- **Why fail-open here:** This hook executes before every shell command in an interactive coding session. If a host update changes an unrelated JSON field, passes non-UTF-8 bytes, or sends an unexpected payload, failing closed would lock the developer out of basic commands like `git status` or `ls`.
-- **The tradeoff:** A fail-open design prioritizes availability over strict enforcement. If the upstream PreToolUse JSON schema renames `tool_input.command` or `toolCall.args.CommandLine`, the guard will silently allow commands until updated. For high-assurance environments or untrusted sandboxes, a fail-closed OS/container boundary or allowlisted package proxy is required instead of a PreToolUse regex check.
+I chose this behavior to keep covered shell tools usable when the host sends an unexpected payload. If a host update renames the command field, the guard will allow those calls through, including install attempts, until the parser is updated.
 
 ### Safety and memory guarantees
 
 - `#![forbid(unsafe_code)]` at the crate root.
-- Zero network calls and zero filesystem writes at runtime; decisions are purely a function of stdin bytes and optional `--format antigravity`.
+- The hook reads stdin and writes its reply to stdout. It makes no network calls or filesystem writes at runtime.
 
 ## Quickstart
 
 ### Prerequisites
 
-- Rust toolchain (`cargo` and `rustc`; verified with `1.99.0`)
-- Optional: Node.js (`v22.22.2` verified) if you want to run `parity/guard-diff.js` against your own PowerShell reference guard
+- Rust toolchain with `cargo` and `rustc` (verified with `1.99.0`)
+- Optional for differential testing: Node.js (`v22.22.2` verified), Windows PowerShell, and an external reference guard script
 
 ### Build and test locally
 
@@ -86,7 +85,7 @@ Test the compiled binary directly from stdin (PowerShell examples shown on Windo
 # 1. Blocked unvetted install (Claude Code format)
 '{"tool_input":{"command":"npx skills add vercel-labs/agent-skills"}}' | .\target\release\vet-skill-guard.exe
 
-# 2. Allowed after /vet-skill PASS token (empty stdout, exit 0)
+# 2. Review marker passes (empty stdout, exit 0)
 '{"tool_input":{"command":"npx skills add vercel-labs/agent-skills # vet-ok:agent-skills"}}' | .\target\release\vet-skill-guard.exe
 
 # 3. Antigravity output format
@@ -98,7 +97,7 @@ Test the compiled binary directly from stdin (PowerShell examples shown on Windo
 
 ### Claude Code `settings.json` hook configuration
 
-Install the binary (for example via `cargo install --path . --locked`) and wire it into your Claude Code `~/.claude/settings.json` using a placeholder path appropriate for your OS:
+Install the binary with `cargo install --path . --locked`. In your Claude Code `~/.claude/settings.json`, add this hook and replace the placeholder with the full path to the executable. An empty `args` array uses direct execution, including for paths with spaces. See the [Claude Code hook reference](https://code.claude.com/docs/en/hooks#exec-form-and-shell-form).
 
 ```json
 {
@@ -110,6 +109,7 @@ Install the binary (for example via `cargo install --path . --locked`) and wire 
           {
             "type": "command",
             "command": "/path/to/.cargo/bin/vet-skill-guard",
+            "args": [],
             "timeout": 15,
             "statusMessage": "vet-skill guard"
           }
@@ -120,7 +120,7 @@ Install the binary (for example via `cargo install --path . --locked`) and wire 
 }
 ```
 
-On Windows, replace `/path/to/.cargo/bin/vet-skill-guard` with `%USERPROFILE%/.cargo/bin/vet-skill-guard.exe` (or the full path to your built binary).
+On Windows, use the full expanded path ending in `vet-skill-guard.exe`. In a JSON string, use forward slashes or escape each backslash.
 
 ## Tests
 
@@ -138,22 +138,25 @@ Latest verified result in this repo:
 
 `parity/guard-diff.js` sends 67 test payloads (install commands, pass commands, Unicode whitespace, and malformed JSON cases) to both the compiled Rust binary and a reference PowerShell guard script:
 
-```bash
-node parity/guard-diff.js ./target/release/vet-skill-guard /path/to/vet-skill-guard.ps1
+```powershell
+node parity/guard-diff.js .\target\release\vet-skill-guard.exe 'C:/path/to/vet-skill-guard.ps1'
 ```
 
-You can also set `VET_SKILL_GUARD_PS1` instead of passing the second argument (it defaults to `~/.claude/hooks/vet-skill-guard.ps1`). Because the original `.ps1` script is not bundled in this repository, running `parity/guard-diff.js` without supplying that script exits with code `1` and reports that the reference PowerShell guard was not found.
+The second argument overrides `VET_SKILL_GUARD_PS1`, which in turn overrides the default `~/.claude/hooks/vet-skill-guard.ps1` path. The reference script is external. If it cannot be found, the harness reports the missing path and exits with code `1`.
+
+On Windows PowerShell, **65 of 67 cases matched** on exit code, decision, and reason text. The two Unicode-whitespace cases were denied by Rust and allowed by PowerShell with its default stdin encoding. The harness prints differences and its match count to stdout even when it exits with code `0`.
 
 ## Project status and limitations
 
-- **Regex speed bump, not a security sandbox:** Patterns match anywhere in the command string, so `echo skills add` is intentionally blocked, while deliberately obfuscated commands (variable indirection, base64-encoded commands, or shell aliases) are not parsed by an AST and can bypass regex detection.
-- **No cryptographic verification on `vet-ok:`:** The `# vet-ok:<name>` suffix is a lightweight audit trail convention in the command string, not a signed token. The guard relies on the agent prompt instructions and human visibility in the tool-call log to prevent forged tokens.
-- **External PowerShell reference required for differential parity:** `parity/guard-diff.js` validates syntax with `node --check parity/guard-diff.js`, but executing the 67-case comparison requires providing an external `.ps1` reference script on Windows PowerShell.
+- **Limited to matching shell text.** The hook can flag harmless text such as `echo skills add` and miss installs outside its patterns or covered shell tools. It is a reminder for cooperative agents. A hostile agent can bypass it.
+- **Honor-system marker.** Any agent can type `# vet-ok:<name>` and bypass the check without running a review. The hook accepts the case-insensitive `vet-ok:` substring anywhere in the command. It does not validate the name, verdict, or approval.
+- **Deliberate fail-open behavior.** Malformed input exits with code `0` and leaves the proposed command subject to the host's normal permissions.
 
 ## Repository layout
 
 ```text
 vet-skill-guard/
+├── .gitignore           # Local build output and configuration exclusions
 ├── Cargo.toml           # Crate manifest and release profile
 ├── Cargo.lock           # Pinned dependency lockfile
 ├── LICENSE              # MIT License
