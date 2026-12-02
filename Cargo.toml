@@ -1,0 +1,17 @@
+[package]
+name = "vet-skill-guard"
+version = "1.1.0"
+edition = "2021"
+description = "PreToolUse guard for Claude Code and Antigravity: blocks unreviewed third-party skill, plugin, MCP server, and marketplace installs until /vet-skill passes."
+license = "MIT"
+publish = false
+
+[dependencies]
+serde_json = "=1.0.154"
+regex = "=1.13.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
