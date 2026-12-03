@@ -23,3 +23,10 @@ Since I study business information systems rather than computer science and am n
 ## What I'd do differently
 
 The November audit left three gaps open: the honor-system marker, the stale Mac mini copy, and no install gate for Codex or Hermes. Next time I would pair shell reminders with signed review proof across every host.
+
+## Skills applied
+
+- **Rust systems programming.** I used `serde_json` to parse input, `regex` to identify common install commands, and `std::panic::catch_unwind` to handle unwinding panics.
+- **Agent hook integration.** I handled Claude Code's `tool_input.command` and Antigravity's `toolCall.args.CommandLine` in one binary, with a separate reply format for each.
+- **Differential testing.** I used Node.js `child_process.spawnSync` to send the same 67 inputs to both guards and compare exit codes, decisions, and parsed reason text.
+- **Security policy engineering.** I turned a standing extension review rule into a PreToolUse prompt with an honor-system review marker.
