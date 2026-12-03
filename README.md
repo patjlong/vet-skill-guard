@@ -19,12 +19,12 @@ I wanted a reminder to review third-party extensions before installing them beca
 
 ## How I build with AI
 
-I don't build with a single coding assistant. I combine and orchestrate Gemini through Antigravity, Grok (the Grok CLI and my Grok Bot), Codex, Claude Code, local Qwen models, and local Inkling 2 Mini models that I run with llama.cpp on my own Mac mini, along with other open source tools. I directed the design and the review policy for this guard and approved each stage of the work.
+I don't build with a single coding assistant. I combine and orchestrate Gemini through Antigravity, Grok (the Grok CLI and my Grok Bot), Codex, Claude Code, local Qwen models, and local Inkling 2 Mini models that I run with llama.cpp on my own Mac mini, along with other open source tools. For this guard, I directed the design and the review policy.
 
-Two tools worked on this project:
+Two tools helped build the original guard:
 
 - Claude Code wrote the first Rust port of my PowerShell guard in October 2026, closed the gaps I asked it to fix, and built the 67-input parity harness in `parity/`.
-- Codex (gpt-6.2-sol, run as a sub-agent from T3 Code) added Antigravity support in November 2026: the `toolCall.args.CommandLine` input, allow and deny decision output, `--format antigravity`, the `agy` and `gemini` install patterns, the wider clone-path check, new tests, and a README rewrite.
+- Codex (gpt-6.2-sol, run as a sub-agent from T3 Code) added Antigravity support in November 2026: the `toolCall.args.CommandLine` input, allow and deny decision output, `--format antigravity`, the `agy` and `gemini` install patterns, the wider clone-path check, new tests, and a rewrite of the original README.
 
 This portfolio copy was prepared by Gemini in Antigravity, independently reviewed by Codex, and orchestrated and leak-screened by Claude Code, with me directing and approving.
 

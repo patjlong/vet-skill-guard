@@ -1,5 +1,7 @@
 # Reflection
 
+The README section "How I build with AI" lists which AI tools did which parts of this work under my direction.
+
 ## Skills applied
 
 - **Rust systems programming.** I used `serde_json` to parse input, `regex` to identify common install commands, and `std::panic::catch_unwind` to handle unwinding panics.
