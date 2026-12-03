@@ -5,8 +5,6 @@
 
 A Rust PreToolUse hook for Claude Code and Antigravity that flags common third-party install commands and prompts for a `/vet-skill` review.
 
-> I directed the design and review policy with help from AI coding assistants. Gemini prepared this portfolio version, and Codex independently reviewed it.
-
 ## What it does
 
 - **Reads shell tool calls on stdin.** It accepts PreToolUse JSON from Claude Code (`tool_input.command`) and Antigravity (`toolCall.args.CommandLine`).
@@ -18,6 +16,17 @@ A Rust PreToolUse hook for Claude Code and Antigravity that flags common third-p
 ## Why I built it
 
 I wanted a reminder to review third-party extensions before installing them because local extensions can run with my filesystem and credential access. My original guard started PowerShell for each covered shell tool call. I ported it to Rust to remove that interpreter startup and used differential tests to check which decisions carried over.
+
+## How I build with AI
+
+I don't build with a single coding assistant. I combine and orchestrate Gemini through Antigravity, Grok (the Grok CLI and my Grok Bot), Codex, Claude Code, local Qwen models, and local Inkling 2 Mini models that I run with llama.cpp on my own Mac mini, along with other open source tools. I directed the design and the review policy for this guard and approved each stage of the work.
+
+Two tools worked on this project:
+
+- Claude Code wrote the first Rust port of my PowerShell guard in October 2026, closed the gaps I asked it to fix, and built the 67-input parity harness in `parity/`.
+- Codex (gpt-6.2-sol, run as a sub-agent from T3 Code) added Antigravity support in November 2026: the `toolCall.args.CommandLine` input, allow and deny decision output, `--format antigravity`, the `agy` and `gemini` install patterns, the wider clone-path check, new tests, and a README rewrite.
+
+This portfolio copy was prepared by Gemini in Antigravity, independently reviewed by Codex, and orchestrated and leak-screened by Claude Code, with me directing and approving.
 
 ## Architecture
 
